@@ -8,7 +8,6 @@ from sqlalchemy.orm import Mapped, relationship
 
 from api.database import Base, db
 
-
 if TYPE_CHECKING:
     from . import Job
 

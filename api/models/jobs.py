@@ -15,7 +15,6 @@ from ..utils.utc import utcnow
 from api.database import Base, db
 from api.models.companies import Company
 
-
 if TYPE_CHECKING:
     from . import SkillRequirement
 

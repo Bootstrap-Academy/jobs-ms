@@ -12,7 +12,6 @@ from api.exceptions.companies import CompanyAlreadyExistsError, CompanyNotFoundE
 from api.schemas.companies import Company, CreateCompany, UpdateCompany
 from api.utils.cache import clear_cache, redis_cached
 
-
 router = APIRouter()
 
 

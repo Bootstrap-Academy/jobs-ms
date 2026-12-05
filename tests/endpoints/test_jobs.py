@@ -11,7 +11,6 @@ from api.schemas.user import User
 from api.services.skills import Skill
 from api.utils.utc import utcnow
 
-
 CONTACT = "https://www.example.com/in/some-person/"
 
 ANONYMOUS = None

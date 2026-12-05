@@ -18,7 +18,6 @@ from api.services.skills import get_skill_levels, get_skills
 from api.utils.docs import responses
 from api.utils.utc import utcnow
 
-
 router = APIRouter()
 
 
