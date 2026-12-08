@@ -62,16 +62,6 @@ async def rollback_on_exception(request: Request, exc: HTTPException) -> Respons
     return await http_exception_handler(request, exc)
 
 
-@app.on_event("startup")
-async def on_startup() -> None:
-    pass
-
-
-@app.on_event("shutdown")
-async def on_shutdown() -> None:
-    pass
-
-
 @app.head("/status", include_in_schema=False)
 async def status() -> None:
     pass

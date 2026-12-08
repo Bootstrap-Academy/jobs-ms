@@ -1,7 +1,6 @@
 from typing import Any, Callable
 from unittest.mock import AsyncMock, MagicMock
 
-from _pytest.monkeypatch import MonkeyPatch
 from httpx import AsyncClient
 from pytest_mock import MockerFixture
 
@@ -57,26 +56,6 @@ async def test__rollback_on_exception(mocker: MockerFixture) -> None:
     db_patch.session.rollback.assert_called_once_with()
     http_exception_handler_patch.assert_called_once_with(request, exc)
     assert result == await http_exception_handler_patch()
-
-
-async def test__on_startup(mocker: MockerFixture, monkeypatch: MonkeyPatch) -> None:
-    fastapi_patch = mocker.patch("fastapi.FastAPI")
-    db_patch = mocker.patch("api.database.db")
-
-    module, on_startup = get_decorated_function(fastapi_patch, "on_event", "startup")
-    db_patch.create_tables = AsyncMock()
-
-    await on_startup()
-
-    db_patch.create_tables.assert_not_called()  # use alembic migrations instead
-
-
-async def test__on_shutdown(mocker: MockerFixture) -> None:
-    fastapi_patch = mocker.patch("fastapi.FastAPI")
-
-    _, on_shutdown = get_decorated_function(fastapi_patch, "on_event", "shutdown")
-
-    await on_shutdown()
 
 
 async def test__status(client: AsyncClient) -> None:
