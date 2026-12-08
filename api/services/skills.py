@@ -1,7 +1,8 @@
 from typing import cast
 
-from pydantic import BaseModel, Extra
+from pydantic import ConfigDict
 
+from api.schemas import BaseModel
 from api.services.internal import InternalService
 from api.utils.cache import redis_cached
 
@@ -10,8 +11,7 @@ class Skill(BaseModel):
     id: str
     parent_id: str
 
-    class Config:
-        extra = Extra.ignore
+    model_config = ConfigDict(extra="ignore")
 
 
 @redis_cached("skills")
