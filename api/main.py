@@ -7,4 +7,6 @@ get_logger(__name__)
 
 
 def main() -> None:
-    uvicorn.run("api.app:app", host=settings.host, port=settings.port, reload=settings.reload)
+    uvicorn.run(
+        "api.app:app", host=settings.host, port=settings.port, root_path=settings.root_path, reload=settings.reload
+    )
