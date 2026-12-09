@@ -27,7 +27,8 @@ app = FastAPI(
     title="Bootstrap Academy Backend: Jobs Microservice",
     description=__doc__,
     version=__version__,
-    root_path=settings.root_path,
+    # The root path is handed to uvicorn (see main.py), which prefixes it to every request path. Setting it here as
+    # well would make Starlette strip it from paths that never carried it, so routes such as /jobs would not match.
     root_path_in_servers=False,
     servers=[{"url": settings.root_path}] if settings.root_path else None,
     openapi_tags=TAGS,

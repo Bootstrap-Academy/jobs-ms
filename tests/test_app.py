@@ -1,11 +1,14 @@
 from typing import Any, Callable
 from unittest.mock import AsyncMock, MagicMock
 
-from httpx import AsyncClient
+import pytest
+from _pytest.monkeypatch import MonkeyPatch
+from httpx import ASGITransport, AsyncClient
 from pytest_mock import MockerFixture
 
 from ._utils import import_module, mock_asynccontextmanager
 from api import app
+from api.settings import settings
 
 
 def get_decorated_function(
@@ -61,3 +64,25 @@ async def test__rollback_on_exception(mocker: MockerFixture) -> None:
 async def test__status(client: AsyncClient) -> None:
     response = await client.head("/status")
     assert response.status_code == 200
+
+
+@pytest.mark.parametrize(
+    "path,status_code,detail",
+    [("/jobs", 200, None), ("/jobs/job42", 404, "Job not found"), ("/companies", 401, "Invalid token")],
+)
+async def test__routes_behind_root_path(
+    monkeypatch: MonkeyPatch, path: str, status_code: int, detail: str | None
+) -> None:
+    monkeypatch.setattr(settings, "root_path", "/jobs")
+    module = import_module(app)
+
+    # The app must not set a root path of its own; uvicorn sets it and prefixes it to the path the proxy forwards.
+    assert module.app.root_path == ""
+    assert module.app.openapi()["servers"] == [{"url": "/jobs"}]
+    transport = ASGITransport(app=module.app, root_path="/jobs")
+    async with AsyncClient(transport=transport, base_url="http://test") as client:
+        response = await client.get("/jobs" + path)
+
+    assert response.status_code == status_code
+    if detail:
+        assert response.json()["detail"] == detail
