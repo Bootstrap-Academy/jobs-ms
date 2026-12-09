@@ -1,13 +1,15 @@
+import asyncio
 from typing import Any, Callable
 from unittest.mock import AsyncMock, MagicMock
 
 import pytest
+import uvicorn
 from _pytest.monkeypatch import MonkeyPatch
-from httpx import ASGITransport, AsyncClient
+from httpx import AsyncClient
 from pytest_mock import MockerFixture
 
 from ._utils import import_module, mock_asynccontextmanager
-from api import app
+from api import app, main
 from api.settings import settings
 
 
@@ -71,18 +73,29 @@ async def test__status(client: AsyncClient) -> None:
     [("/jobs", 200, None), ("/jobs/job42", 404, "Job not found"), ("/companies", 401, "Invalid token")],
 )
 async def test__routes_behind_root_path(
-    monkeypatch: MonkeyPatch, path: str, status_code: int, detail: str | None
+    mocker: MockerFixture, monkeypatch: MonkeyPatch, path: str, status_code: int, detail: str | None
 ) -> None:
+    # The reverse proxy strips the root path, so the service receives e.g. GET /jobs for the public URL /jobs/jobs.
+    # Serve the app with the uvicorn arguments main() uses and send exactly that request.
     monkeypatch.setattr(settings, "root_path", "/jobs")
     module = import_module(app)
-
-    # The app must not set a root path of its own; uvicorn sets it and prefixes it to the path the proxy forwards.
-    assert module.app.root_path == ""
-    assert module.app.openapi()["servers"] == [{"url": "/jobs"}]
-    transport = ASGITransport(app=module.app, root_path="/jobs")
-    async with AsyncClient(transport=transport, base_url="http://test") as client:
-        response = await client.get("/jobs" + path)
+    run_patch = mocker.patch("uvicorn.run")
+    import_module(main).main()
+    kwargs = {**run_patch.call_args.kwargs, "host": "127.0.0.1", "port": 0, "reload": False}
+    server = uvicorn.Server(uvicorn.Config(module.app, **kwargs, lifespan="off", log_level="warning"))
+    task = asyncio.create_task(server.serve())
+    try:
+        while not server.started:
+            assert not task.done()
+            await asyncio.sleep(0.01)
+        port = server.servers[0].sockets[0].getsockname()[1]
+        async with AsyncClient(base_url=f"http://127.0.0.1:{port}") as client:
+            response = await client.get(path)
+    finally:
+        server.should_exit = True
+        await task
 
     assert response.status_code == status_code
     if detail:
         assert response.json()["detail"] == detail
+    assert module.app.openapi()["servers"] == [{"url": "/jobs"}]
